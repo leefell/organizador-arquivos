@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { DiarioStore } from './journal'
 import { proximoNomeLivre } from './plan'
+import { comTrava } from './trava'
 import type { Diario, ItemPulado, MotivoPulo, Plano, Progresso, Relatorio } from './types'
 
 export interface FsOps {
@@ -44,16 +45,38 @@ async function ehPasta(p: string): Promise<boolean> {
 
 const chave = (p: string): string => path.resolve(p).toLowerCase()
 
+/** Erros do sistema (com `code`) viram motivo de pulo; qualquer outro erro sobe. */
+async function existe(ops: FsOps, p: string): Promise<boolean | MotivoPulo> {
+  try {
+    return await ops.exists(p)
+  } catch (e) {
+    if (typeof (e as NodeJS.ErrnoException)?.code === 'string') return motivoDoErro(e)
+    throw e
+  }
+}
+
 /**
  * Aplica o plano mantendo um diário gravado antes de cada passo, para que nenhum
  * arquivo fique sem rastro mesmo se o app cair no meio.
  */
-export async function executar(
+export function executar(
   plano: Plano,
   store: DiarioStore,
   onProgresso?: (p: Progresso) => void,
   fsOps?: Partial<FsOps>
 ): Promise<Relatorio> {
+  return comTrava(() => executarSemTrava(plano, store, onProgresso, fsOps))
+}
+
+async function executarSemTrava(
+  plano: Plano,
+  store: DiarioStore,
+  onProgresso?: (p: Progresso) => void,
+  fsOps?: Partial<FsOps>
+): Promise<Relatorio> {
+  // Um diário em andamento é de uma organização interrompida: precisa ser recuperado antes.
+  if ((await store.ler())?.estado === 'em-andamento') throw new Error('recuperacao-pendente')
+
   const ops: FsOps = { ...fsPadrao, ...fsOps }
   const diario: Diario = {
     id: randomUUID(),
@@ -92,13 +115,15 @@ export async function executar(
 
     if (pastasFalhas.has(chave(path.dirname(m.para)))) {
       await pular('erro')
-    } else if (!(await ops.exists(m.de))) {
-      await pular('nao-encontrado')
     } else {
-      // No Windows o rename substitui um destino existente sem avisar: checar logo antes.
+      const origem = await existe(ops, m.de)
       let para = m.para
-      let motivo: MotivoPulo | null = null
-      if (await ops.exists(para)) {
+      let motivo: MotivoPulo | null =
+        origem === false ? 'nao-encontrado' : origem === true ? null : origem
+      // No Windows o rename substitui um destino existente sem avisar: checar logo antes.
+      const ocupado = motivo === null ? await existe(ops, para) : false
+      if (typeof ocupado === 'string') motivo = ocupado
+      if (ocupado === true) {
         const destino = path.dirname(para)
         try {
           const ocupados = new Set((await fs.readdir(destino)).map((n) => n.toLowerCase()))

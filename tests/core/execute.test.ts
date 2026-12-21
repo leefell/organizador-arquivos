@@ -260,6 +260,85 @@ describe('executar', () => {
     expect(await contarArquivos(pasta)).toBe(antes)
   })
 
+  test('erro com código ao checar um arquivo pula só esse arquivo', async () => {
+    await criar('a.jpg', 'b.pdf', 'c.mp3')
+    const antes = await contarArquivos(pasta)
+    const plano = await planejar()
+    const rel = await executar(plano, criarDiarioStore(dirDiario), undefined, {
+      exists: async (p) => {
+        if (path.basename(p) === 'b.pdf') throw Object.assign(new Error('x'), { code: 'EPERM' })
+        return existe(p)
+      }
+    })
+    expect(rel).toEqual({ movidos: 2, pulados: [{ nome: 'b.pdf', motivo: 'sem-permissao' }] })
+    expect(await existe(path.join(pasta, 'b.pdf'))).toBe(true)
+    expect(await existe(path.join(pasta, 'Imagens', 'a.jpg'))).toBe(true)
+    expect(await contarArquivos(pasta)).toBe(antes)
+  })
+
+  test('duas organizações ao mesmo tempo: a segunda é recusada', async () => {
+    await criar('a.jpg', 'b.pdf', 'c.mp3')
+    const antes = await contarArquivos(pasta)
+    const plano = await planejar()
+    const store = criarDiarioStore(dirDiario)
+    let renames = 0
+    const primeira = executar(plano, store, undefined, {
+      rename: async (a, b) => {
+        renames++
+        await fs.rename(a, b)
+      }
+    })
+    const outroDir = await fs.mkdtemp(path.join(os.tmpdir(), 'diario-'))
+    try {
+      await expect(executar(plano, store)).rejects.toThrow('organizacao-em-andamento')
+      await expect(executar(plano, criarDiarioStore(outroDir))).rejects.toThrow(
+        'organizacao-em-andamento'
+      )
+      expect(await fs.readdir(outroDir)).toEqual([])
+    } finally {
+      await fs.rm(outroDir, { recursive: true, force: true })
+    }
+
+    expect(await primeira).toEqual({ movidos: 3, pulados: [] })
+    expect(renames).toBe(3)
+    const d = await store.ler()
+    expect(d?.estado).toBe('concluido')
+    expect(d?.itens.map((i) => i.estado)).toEqual(['movido', 'movido', 'movido'])
+    expect(await contarArquivos(pasta)).toBe(antes)
+    // depois de terminar, a trava é liberada
+    await criar('d.jpg')
+    expect((await executar(await planejar(), store)).movidos).toBe(1)
+  })
+
+  test('diário em andamento de antes: recusa sem mexer em nada', async () => {
+    await criar('a.jpg', 'b.pdf')
+    const plano = await planejar()
+    const store = criarDiarioStore(dirDiario)
+    const pendente: Diario = {
+      id: 'antigo',
+      pasta,
+      criadoEm: new Date().toISOString(),
+      estado: 'em-andamento',
+      pastasCriadas: [],
+      itens: [{ de: 'x', para: 'y', estado: 'pendente' }]
+    }
+    await store.gravar(pendente)
+    await store.registrar({ tipo: 'estado', indice: 0, estado: 'movido' })
+    const arquivosDiario = async (): Promise<string[]> =>
+      Promise.all(
+        (await fs.readdir(dirDiario))
+          .sort()
+          .map((n) => fs.readFile(path.join(dirDiario, n), 'utf8'))
+      )
+    const diarioAntes = await arquivosDiario()
+    const pastaAntes = (await fs.readdir(pasta)).sort()
+
+    await expect(executar(plano, store)).rejects.toThrow('recuperacao-pendente')
+    expect((await fs.readdir(pasta)).sort()).toEqual(pastaAntes)
+    expect(await arquivosDiario()).toEqual(diarioAntes)
+    expect((await store.ler())?.id).toBe('antigo')
+  })
+
   test('nome com acento e emoji vai para Documentos', async () => {
     await criar('relatório final 😀.pdf')
     const plano = await planejar()
