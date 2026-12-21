@@ -43,6 +43,10 @@ async function ehPasta(p: string): Promise<boolean> {
   }
 }
 
+/** Erro do sistema (com `code`), que vira motivo de pulo em vez de interromper tudo. */
+export const temCodigo = (e: unknown): boolean =>
+  typeof (e as NodeJS.ErrnoException)?.code === 'string'
+
 const chave = (p: string): string => path.resolve(p).toLowerCase()
 
 /** Erros do sistema (com `code`) viram motivo de pulo; qualquer outro erro sobe. */
@@ -50,7 +54,7 @@ export async function existe(ops: FsOps, p: string): Promise<boolean | MotivoPul
   try {
     return await ops.exists(p)
   } catch (e) {
-    if (typeof (e as NodeJS.ErrnoException)?.code === 'string') return motivoDoErro(e)
+    if (temCodigo(e)) return motivoDoErro(e)
     throw e
   }
 }

@@ -194,6 +194,36 @@ describe('desfazer', () => {
     expect(await existe(path.join(pasta, 'Imagens', 'c.jpg'))).toBe(true)
   })
 
+  test('arquivo em uso ao desfazer: diário fica desfazível e a segunda tentativa o devolve', async () => {
+    await criar('a.jpg', 'b.pdf')
+    const antes = await arvore()
+    const store = criarDiarioStore(dirDiario)
+    await executar(await planejar(), store)
+    const travado = path.join(pasta, 'Imagens', 'a.jpg')
+
+    const rel = await desfazer(store, undefined, {
+      rename: async (a, b) => {
+        if (a === travado) throw Object.assign(new Error('x'), { code: 'EBUSY' })
+        await fs.rename(a, b)
+      }
+    })
+    expect(rel).toEqual({ movidos: 1, pulados: [{ nome: 'a.jpg', motivo: 'em-uso' }] })
+    expect((await store.ler())?.estado).toBe('concluido')
+
+    expect(await desfazer(store)).toEqual({ movidos: 1, pulados: [] })
+    expect((await store.ler())?.estado).toBe('desfeito')
+    expect(await arvore()).toEqual(antes)
+  })
+
+  test('só destino-ocupado ou nao-encontrado: diário termina desfeito', async () => {
+    await criar('a.jpg', 'b.pdf')
+    const store = criarDiarioStore(dirDiario)
+    await executar(await planejar(), store)
+    await fs.writeFile(path.join(pasta, 'a.jpg'), 'novo')
+    expect((await desfazer(store)).pulados).toEqual([{ nome: 'a.jpg', motivo: 'destino-ocupado' }])
+    expect((await store.ler())?.estado).toBe('desfeito')
+  })
+
   test('desfazer duas vezes: a segunda rejeita com nada-para-desfazer', async () => {
     await criar('a.jpg')
     const store = criarDiarioStore(dirDiario)
@@ -256,6 +286,27 @@ describe('recuperação de interrupção', () => {
     const rel = await desfazer(store)
     expect(rel).toEqual({ movidos: 2, pulados: [] })
     expect(await arvore()).toEqual(antes)
+  })
+
+  test('item movido sem anotação com erro ao checar o destino: relatado, não some calado', async () => {
+    await criar('a.jpg', 'b.pdf', 'c.mp3')
+    const plano = await planejar()
+    const store = criarDiarioStore(dirDiario)
+    await caiAoAnotarSegundo(plano, store)
+    const travado = plano.movimentos[1].para
+
+    const rel = await desfazer(store, undefined, {
+      exists: async (p) => {
+        if (p === travado) throw Object.assign(new Error('x'), { code: 'EBUSY' })
+        return existe(p)
+      }
+    })
+    expect(rel).toEqual({
+      movidos: 1,
+      pulados: [{ nome: path.basename(plano.movimentos[1].de), motivo: 'em-uso' }]
+    })
+    expect(await existe(travado)).toBe(true)
+    expect((await store.ler())?.estado).toBe('concluido')
   })
 
   test('manterAssim: marca concluido, acerta o item movido sem anotação e libera nova organização', async () => {

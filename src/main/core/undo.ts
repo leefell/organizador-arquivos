@@ -1,12 +1,12 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { classificar } from './classify'
-import { existe, fsPadrao, motivoDoErro, type FsOps } from './execute'
+import { existe, fsPadrao, motivoDoErro, temCodigo, type FsOps } from './execute'
 import type { DiarioStore } from './journal'
 import { comTrava } from './trava'
 import type { Diario, ItemDiario, ItemPulado, MotivoPulo, Progresso, Relatorio } from './types'
 
-const temCodigo = (e: unknown): boolean => typeof (e as NodeJS.ErrnoException)?.code === 'string'
+const REPETIVEIS: readonly MotivoPulo[] = ['em-uso', 'sem-permissao', 'erro']
 
 /**
  * Item `pendente` cujo arquivo já saiu da origem e está no destino: o app caiu entre
@@ -38,12 +38,12 @@ async function desfazerSemTrava(
   if (!diario || diario.estado === 'desfeito') throw new Error('nada-para-desfazer')
   const ops: FsOps = { ...fsPadrao, ...fsOps }
 
+  // Um `pendente` só fica de fora se o arquivo comprovadamente continua na origem; na
+  // dúvida (sumiu ou não deu para checar) entra, e o laço abaixo o devolve ou o relata.
   const aReverter: ItemDiario[] = []
   for (const item of [...diario.itens].reverse()) {
-    if (
-      item.estado === 'movido' ||
-      (item.estado === 'pendente' && (await movidoSemAnotacao(ops, item)))
-    )
+    if (item.estado === 'movido') aReverter.push(item)
+    else if (item.estado === 'pendente' && (await existe(ops, item.de)) !== true)
       aReverter.push(item)
   }
 
@@ -87,7 +87,9 @@ async function desfazerSemTrava(
     }
   }
 
-  diario.estado = 'desfeito'
+  // Se algo pode dar certo numa nova tentativa, o diário continua desfazível.
+  const repetivel = pulados.some((p) => REPETIVEIS.includes(p.motivo))
+  diario.estado = repetivel ? 'concluido' : 'desfeito'
   await store.gravar(diario)
   return { movidos, pulados }
 }
