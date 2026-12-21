@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import type { Categoria } from '../../../main/core/types'
 import { IconeCategoria } from '../components/IconeCategoria'
 
-const DURACAO = 0.8
+const DURACAO = 0.7
 
 export interface Ponto {
   x: number
@@ -34,8 +34,8 @@ export function ArquivoVoando({ nome, categoria, de, para, aoChegar }: Props): R
       initial={{ x: de.x, y: de.y, scale: 0.5, opacity: 0 }}
       animate={{ x: para.x, y: para.y, scale: [0.5, 1.08, 0.55], opacity: [0, 1, 1, 0] }}
       transition={{
-        x: { type: 'spring', visualDuration: 0.75, bounce: 0, restDelta: 0.5 },
-        y: { type: 'spring', visualDuration: 0.55, bounce: 0.12, restDelta: 0.5 },
+        x: { type: 'spring', visualDuration: 0.65, bounce: 0, restDelta: 0.5 },
+        y: { type: 'spring', visualDuration: 0.48, bounce: 0.12, restDelta: 0.5 },
         scale: { duration: DURACAO, times: [0, 0.3, 1], ease: 'easeOut' },
         opacity: { duration: DURACAO, times: [0, 0.12, 0.78, 1], ease: 'easeOut' }
       }}

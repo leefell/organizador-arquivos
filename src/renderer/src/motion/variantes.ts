@@ -13,7 +13,8 @@ export const mola = {
 export const tela: Variants = {
   inicial: { opacity: 0, y: 18 },
   visivel: { opacity: 1, y: 0, transition: mola.suave },
-  saindo: { opacity: 0, y: -12, transition: { type: 'spring', visualDuration: 0.25, bounce: 0 } }
+  // Saída curta e fixa: a mola levaria mais tempo assentando do que parece.
+  saindo: { opacity: 0, y: -10, transition: { duration: 0.18, ease: 'easeIn' } }
 }
 
 // Contêiner que solta os filhos em cascata.

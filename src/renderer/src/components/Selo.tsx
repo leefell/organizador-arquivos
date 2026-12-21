@@ -1,9 +1,11 @@
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { mola } from '../motion/variantes'
 
 // Círculo que cresce com mola e um traço desenhado por dentro (pathLength 0 → 1).
 // "certo" é o check de concluído; "volta" é a seta de quem devolveu tudo.
 export function Selo({ desenho }: { desenho: 'certo' | 'volta' }): React.JSX.Element {
+  // Com movimento reduzido o selo só aparece (fade), já com o traço completo.
+  const reduzido = useReducedMotion() ?? false
   return (
     <motion.svg
       className={`selo ${desenho}`}
@@ -23,7 +25,7 @@ export function Selo({ desenho }: { desenho: 'certo' | 'volta' }): React.JSX.Ele
             ? 'M27 45.5l11.5 11.5L62 33.5'
             : 'M58 50a16 16 0 1 1-4.7-19.3M56 22v10H46'
         }
-        initial={{ pathLength: 0 }}
+        initial={reduzido ? false : { pathLength: 0 }}
         animate={{ pathLength: 1 }}
         transition={{ ...mola.traco, delay: 0.25 }}
       />

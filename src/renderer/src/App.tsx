@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
 import type { Plano, Progresso } from '../../main/core/types'
 import { motivoDaFalha, reduzir, type Tela } from './state'
+import { proximaExibida } from './motion/exibicao'
 import { tela as varianteTela } from './motion/variantes'
 import { Inicio } from './screens/Inicio'
 import { Previa } from './screens/Previa'
@@ -13,9 +14,6 @@ import { Recuperacao } from './screens/Recuperacao'
 import { Erro } from './screens/Erro'
 
 const inicial: Tela = { tipo: 'inicio' }
-
-const emCoreografia = (t: Tela): boolean => t.tipo === 'organizando' || t.tipo === 'desfazendo'
-const terminal = (t: Tela): boolean => t.tipo === 'concluido' || t.tipo === 'desfeito'
 
 // Telas que dividem a mesma cena: a área de soltar vira a prévia sem trocar de cena.
 function cena(t: Tela): string {
@@ -45,7 +43,8 @@ function App(): React.JSX.Element {
   // A tela exibida segura "organizando/desfazendo" até a animação alcançar o trabalho real;
   // o resto passa direto. O redutor não muda.
   const [exibida, setExibida] = useState<Tela>(tela)
-  if (exibida !== tela && !(emCoreografia(exibida) && terminal(tela))) setExibida(tela)
+  const proxima = proximaExibida(exibida, tela)
+  if (proxima !== exibida) setExibida(proxima)
   if (tela.tipo === 'concluido' && ultima?.plano !== tela.plano)
     setUltima({ plano: tela.plano, pulados: tela.relatorio.pulados.map((p) => p.nome) })
   // Depois de desfeito, as contas do plano não valem mais (uma nova tentativa recomeça sem elas).

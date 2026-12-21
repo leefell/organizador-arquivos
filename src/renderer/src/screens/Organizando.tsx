@@ -41,12 +41,17 @@ interface Quadro {
   pulsos: Partial<Record<Categoria, number>>
 }
 
-// A animação dura pelo menos isto, mesmo que o trabalho real seja instantâneo.
-const DURACAO_MINIMA = 1600
-const POR_ARQUIVO = 95
-const ESPERA_CARTOES = 700
+// A fita dura POR_ARQUIVO por arquivo, no máximo DURACAO_MAXIMA, nunca à frente do real:
+// ~17 arquivos chegam ao Concluído em cerca de 2 s.
+const DURACAO_MAXIMA = 1200
+const POR_ARQUIVO = 40
+const ESPERA_CARTOES = 250
+// Pausa depois do último pouso, antes de mostrar o resultado.
+const ASSENTAR = 100
 // Intervalo mínimo entre dois voos: evita uma fila de arquivos colados uns nos outros.
-const INTERVALO_VOO = 80
+const INTERVALO_VOO = 40
+// Com o trabalho real terminado, o resultado aparece em no máximo isto, aconteça o que for.
+const VIGIA = 3000
 
 export function Organizando({
   titulo,
@@ -74,10 +79,33 @@ export function Organizando({
   const fimRef = useRef(fim)
   const emVoo = useRef(0)
   const terminarRef = useRef(aoTerminar)
+  const terminado = useRef(false)
   useEffect(() => {
     fimRef.current = fim
     terminarRef.current = aoTerminar
   })
+
+  // Mostra o resultado uma única vez, venha o pedido da fita, de um clique ou do vigia.
+  const concluir = useCallback((): void => {
+    if (terminado.current) return
+    terminado.current = true
+    terminarRef.current()
+  }, [])
+
+  // Nunca prender a pessoa: com o trabalho feito, um clique ou tecla pula direto ao resultado,
+  // e o vigia garante o resultado mesmo se a animação travar.
+  useEffect(() => {
+    if (!fim) return
+    const pular = (): void => concluir()
+    const vigia = window.setTimeout(concluir, VIGIA)
+    window.addEventListener('pointerdown', pular)
+    window.addEventListener('keydown', pular)
+    return () => {
+      window.clearTimeout(vigia)
+      window.removeEventListener('pointerdown', pular)
+      window.removeEventListener('keydown', pular)
+    }
+  }, [fim, concluir])
 
   // Uma leitura de layout por cartão, guardada; refeita só quando o layout muda.
   const medir = useCallback((): void => {
@@ -129,21 +157,27 @@ export function Organizando({
     let cursor = 0
     let idVoo = 0
     let quadroId = 0
-    let terminou = false
     let espera = 0
     let ultimoVoo = -Infinity
     const conhecidas = new Set(grupos.map((g) => g.categoria))
     // Deixa os cartões entrarem antes do primeiro arquivo sair.
     const inicio = performance.now() + (reduzido ? 0 : ESPERA_CARTOES)
 
+    // Um erro num quadro não pode parar a fita: o próximo quadro é sempre agendado.
     const passo = (agora: number): void => {
-      if (agora < inicio) {
-        quadroId = requestAnimationFrame(passo)
-        return
+      let continuar = true
+      try {
+        continuar = tocar(agora)
+      } finally {
+        if (continuar) quadroId = requestAnimationFrame(passo)
       }
+    }
+
+    const tocar = (agora: number): boolean => {
+      if (agora < inicio) return true
       const eventos = fita.current
       const total = eventos.at(-1)?.total ?? 0
-      const duracao = reduzido ? 500 : Math.min(DURACAO_MINIMA, POR_ARQUIVO * total)
+      const duracao = reduzido ? 300 : Math.min(DURACAO_MAXIMA, POR_ARQUIVO * total)
       const ritmo = duracao > 0 ? Math.floor((total * (agora - inicio)) / duracao) : total
       const ate = Math.min(eventos.length, Math.max(ritmo, 1))
       const novos: Voo[] = []
@@ -189,12 +223,11 @@ export function Organizando({
         )
       }
 
-      if (!terminou && fimRef.current && cursor >= eventos.length && emVoo.current === 0) {
-        terminou = true
-        espera = window.setTimeout(() => terminarRef.current(), reduzido ? 150 : 450)
-        return
+      if (fimRef.current && cursor >= eventos.length && emVoo.current === 0) {
+        espera = window.setTimeout(concluir, reduzido ? 0 : ASSENTAR)
+        return false
       }
-      quadroId = requestAnimationFrame(passo)
+      return true
     }
     quadroId = requestAnimationFrame(passo)
     return () => {
@@ -214,6 +247,15 @@ export function Organizando({
           {quadro.total ? `${quadro.feitos} de ${quadro.total}` : 'Começando…'}
         </p>
       </motion.header>
+      <motion.p
+        className="dica pular"
+        initial={false}
+        animate={{ opacity: fim ? 1 : 0 }}
+        transition={{ type: 'spring', visualDuration: 0.3, bounce: 0 }}
+        aria-hidden={!fim}
+      >
+        Já terminou. Clique em qualquer lugar para ver o resultado.
+      </motion.p>
 
       <div className="palco-voo" ref={palco}>
         <div className="origem-lugar" ref={origem}>
@@ -266,15 +308,25 @@ export function Organizando({
         aria-valuemax={quadro.total}
         aria-valuenow={quadro.feitos}
       >
-        <Preenchimento fracao={fracao} />
+        <Preenchimento fracao={fracao} reduzido={reduzido} />
       </motion.div>
     </section>
   )
 }
 
-function Preenchimento({ fracao }: { fracao: number }): React.JSX.Element {
+function Preenchimento({
+  fracao,
+  reduzido
+}: {
+  fracao: number
+  reduzido: boolean
+}): React.JSX.Element {
   const escala = useSpring(0, { visualDuration: 0.4, bounce: 0 })
-  useEffect(() => escala.set(fracao), [escala, fracao])
+  // Com movimento reduzido a barra salta ao valor, sem deslizar.
+  useEffect(() => {
+    if (reduzido) escala.jump(fracao)
+    else escala.set(fracao)
+  }, [escala, fracao, reduzido])
   return <motion.div className="barra-cheia" style={{ scaleX: escala }} />
 }
 
