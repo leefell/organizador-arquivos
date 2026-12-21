@@ -1,4 +1,4 @@
-import { app, dialog, shell, BrowserWindow } from 'electron'
+import { app, dialog, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -31,10 +31,20 @@ function createWindow(): void {
     mainWindow.show()
   })
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
-    return { action: 'deny' }
+  // O programa não abre links nem sai da própria tela: algo solto fora da área de soltar
+  // (uma página, um arquivo) nunca troca o conteúdo da janela.
+  const urlDev = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+  const mesmaOrigem = (url: string): boolean => {
+    try {
+      return !!urlDev && new URL(url).origin === new URL(urlDev).origin
+    } catch {
+      return false
+    }
+  }
+  mainWindow.webContents.on('will-navigate', (e) => {
+    if (!mesmaOrigem(e.url)) e.preventDefault()
   })
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
