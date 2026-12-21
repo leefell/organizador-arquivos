@@ -4,7 +4,7 @@ export type LerOcultos = (pasta: string) => Promise<Set<string>>
 
 export const lerNomesOcultos: LerOcultos = (pasta) =>
   new Promise((resolve) => {
-    const alvo = pasta.replace(/'/g, "''")
+    const alvo = pasta.replace(/['\u2018\u2019\u201A\u201B]/g, (m) => m + m)
     const comando =
       `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ` +
       `Get-ChildItem -LiteralPath '${alvo}' -Force -File | ` +
@@ -13,7 +13,7 @@ export const lerNomesOcultos: LerOcultos = (pasta) =>
     execFile(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', comando],
-      { timeout: 5000, encoding: 'utf8', windowsHide: true },
+      { timeout: 15000, encoding: 'utf8', windowsHide: true },
       (erro, saida) => {
         if (erro) return resolve(new Set())
         resolve(

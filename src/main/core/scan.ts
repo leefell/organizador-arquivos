@@ -24,7 +24,7 @@ function pastasProibidas(): string[] {
 
 export async function validarPasta(pasta: string): Promise<ErroPasta | null> {
   const abs = path.resolve(pasta)
-  if (path.parse(pasta).root === abs) return 'pasta-proibida'
+  if (path.parse(abs).root === abs) return 'pasta-proibida'
   const baixa = norm(pasta)
   if (pastasProibidas().some((p) => dentroDe(baixa, p))) return 'pasta-proibida'
   try {
@@ -34,9 +34,11 @@ export async function validarPasta(pasta: string): Promise<ErroPasta | null> {
     return 'pasta-inexistente'
   }
   try {
-    await fs.access(abs, fs.constants.R_OK)
-  } catch {
-    return 'sem-permissao'
+    await fs.readdir(abs)
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code
+    if (code === 'EPERM' || code === 'EACCES') return 'sem-permissao'
+    return 'pasta-inexistente'
   }
   return null
 }

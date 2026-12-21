@@ -40,6 +40,13 @@ describe('varrer', () => {
   })
 })
 
+describe('ordenação', () => {
+  test('ordena sem diferenciar maiúsculas', async () => {
+    for (const n of ['B.pdf', 'a.jpg', 'C.txt']) await fs.writeFile(path.join(dir, n), 'x')
+    expect(await varrer(dir, async () => new Set())).toEqual(['a.jpg', 'B.pdf', 'C.txt'])
+  })
+})
+
 describe('validarPasta', () => {
   test('raiz do disco é proibida', async () => {
     expect(await validarPasta('C:\\')).toBe('pasta-proibida')
@@ -47,6 +54,14 @@ describe('validarPasta', () => {
 
   test('pasta do sistema é proibida', async () => {
     expect(await validarPasta(process.env.SystemRoot + '\\System32')).toBe('pasta-proibida')
+  })
+
+  test('raiz com barras normais também é proibida', async () => {
+    expect(await validarPasta('C:/')).toBe('pasta-proibida')
+  })
+
+  test('pasta inexistente dentro de pasta do sistema continua proibida', async () => {
+    expect(await validarPasta(path.join(process.env.SystemRoot!, 'nao-existe-xyz'))).toBe('pasta-proibida')
   })
 
   test('pasta inexistente', async () => {
@@ -65,6 +80,19 @@ describe('lerNomesOcultos', () => {
     execFileSync('attrib', ['+h', arq])
     try {
       expect((await lerNomesOcultos(dir)).has('escondido.txt')).toBe(true)
+    } finally {
+      execFileSync('attrib', ['-h', arq])
+    }
+  })
+
+  test.runIf(process.platform === 'win32')('pasta com aspas tipográficas no nome', async () => {
+    const sub = path.join(dir, 'Maria’s ‘pasta’')
+    await fs.mkdir(sub)
+    const arq = path.join(sub, 'Oculto.txt')
+    await fs.writeFile(arq, 'x')
+    execFileSync('attrib', ['+h', arq])
+    try {
+      expect((await lerNomesOcultos(sub)).has('oculto.txt')).toBe(true)
     } finally {
       execFileSync('attrib', ['-h', arq])
     }
