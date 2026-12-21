@@ -84,11 +84,15 @@ function App(): React.JSX.Element {
   const falhar = async (e: unknown): Promise<void> => {
     const motivo = motivoDaFalha(e)
     if (motivo === 'recuperacao-pendente') {
-      const r = await window.organizador.verificarInterrupcao()
-      if (r) {
-        enviar({ tipo: 'falhou', motivo })
-        enviar({ tipo: 'interrompida', pasta: r.pasta, movidos: r.movidos })
-        return
+      try {
+        const r = await window.organizador.verificarInterrupcao()
+        if (r) {
+          enviar({ tipo: 'falhou', motivo })
+          enviar({ tipo: 'interrompida', pasta: r.pasta, movidos: r.movidos })
+          return
+        }
+      } catch {
+        // Sem como checar agora: cai na tela de falha, que leva de volta ao início.
       }
     }
     enviar({ tipo: 'falhou', motivo })
