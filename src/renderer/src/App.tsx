@@ -42,6 +42,24 @@ function App(): React.JSX.Element {
 
   // A tela exibida segura "organizando/desfazendo" até a animação alcançar o trabalho real;
   // o resto passa direto. O redutor não muda.
+  // A pasta da última organização que ainda dá para desfazer, mostrada no início.
+  const [desfazivel, setDesfazivel] = useState<string | null>(null)
+  const noInicio = tela.tipo === 'inicio'
+  useEffect(() => {
+    if (!noInicio) return
+    let vivo = true
+    window.organizador
+      .ultimaOrganizacao()
+      .then((r) => {
+        if (vivo) setDesfazivel(r?.pasta ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      vivo = false
+      setDesfazivel(null)
+    }
+  }, [noInicio])
+
   const [exibida, setExibida] = useState<Tela>(tela)
   const proxima = proximaExibida(exibida, tela)
   if (proxima !== exibida) setExibida(proxima)
@@ -157,6 +175,7 @@ function App(): React.JSX.Element {
               fita={fita}
               fim={exibida !== tela}
               gruposVolta={gruposDaVolta(ultima?.plano ?? null, ultima?.pulados ?? [])}
+              desfazivel={desfazivel}
               alcancou={() => setExibida(tela)}
               escolher={escolher}
               soltar={olhar}
@@ -194,6 +213,7 @@ interface ConteudoProps {
   fita: React.RefObject<Progresso[]>
   fim: boolean
   gruposVolta: GrupoPalco[]
+  desfazivel: string | null
   alcancou: () => void
   escolher: () => void
   soltar: (pasta: string) => void
@@ -222,8 +242,10 @@ function Conteudo({ tela, ...a }: ConteudoProps): React.JSX.Element {
               <Inicio
                 key="inicio"
                 carregando={tela.tipo === 'carregando'}
+                desfazivel={a.desfazivel}
                 aoEscolher={a.escolher}
                 aoSoltar={a.soltar}
+                aoDesfazer={a.desfazer}
               />
             )}
           </AnimatePresence>

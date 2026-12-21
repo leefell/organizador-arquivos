@@ -70,6 +70,13 @@ describe('reduzir', () => {
       reduzir({ tipo: 'desfeito', relatorio: rel, podeDesfazer: true }, { tipo: 'desfazer' })
     ).toEqual(esperado)
   })
+  it('desfazer vale no início (a última organização, mesmo depois de reabrir o app)', () => {
+    expect(reduzir({ tipo: 'inicio' }, { tipo: 'desfazer' })).toEqual({ tipo: 'desfazendo', progresso: null })
+  })
+  it('desfazer não vale em carregando', () => {
+    const c: Tela = { tipo: 'carregando', pasta: 'C:\\x' }
+    expect(reduzir(c, { tipo: 'desfazer' })).toBe(c)
+  })
   it('desfazer não vale em previa nem em desfeito sem nova tentativa', () => {
     const p: Tela = { tipo: 'previa', plano }
     expect(reduzir(p, { tipo: 'desfazer' })).toBe(p)

@@ -21,6 +21,8 @@ export interface Handlers {
   organizar(): Promise<Relatorio>
   desfazer(): Promise<Relatorio>
   temDesfazer(): Promise<boolean>
+  /** A pasta da última organização, se ela ainda pode ser desfeita (também depois de reabrir). */
+  ultimaOrganizacao(): Promise<{ pasta: string } | null>
   verificarInterrupcao(): Promise<{ pasta: string; movidos: number } | null>
   manterAssim(): Promise<void>
 }
@@ -58,6 +60,11 @@ export function criarHandlers(deps: DepsHandlers): Handlers {
 
     async temDesfazer() {
       return (await store.ler())?.estado === 'concluido'
+    },
+
+    async ultimaOrganizacao() {
+      const d = await store.ler()
+      return d?.estado === 'concluido' ? { pasta: d.pasta } : null
     },
 
     async verificarInterrupcao() {

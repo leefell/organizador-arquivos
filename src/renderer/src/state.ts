@@ -67,7 +67,9 @@ export function reduzir(t: Tela, a: Acao): Tela {
         ? { tipo: 'concluido', relatorio: a.relatorio, plano: t.plano }
         : t
     case 'desfazer':
-      return t.tipo === 'concluido' ||
+      // No início, desfaz a última organização (o botão só aparece quando há uma).
+      return t.tipo === 'inicio' ||
+        t.tipo === 'concluido' ||
         t.tipo === 'recuperacao' ||
         (t.tipo === 'desfeito' && t.podeDesfazer)
         ? { tipo: 'desfazendo', progresso: null }

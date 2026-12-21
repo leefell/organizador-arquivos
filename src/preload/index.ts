@@ -9,6 +9,7 @@ const api: OrganizadorApi = {
   organizar: () => ipcRenderer.invoke('organizar'),
   desfazer: () => ipcRenderer.invoke('desfazer'),
   temDesfazer: () => ipcRenderer.invoke('tem-desfazer'),
+  ultimaOrganizacao: () => ipcRenderer.invoke('ultima-organizacao'),
   verificarInterrupcao: () => ipcRenderer.invoke('verificar-interrupcao'),
   manterAssim: () => ipcRenderer.invoke('manter-assim'),
   aoProgredir: (cb) => {

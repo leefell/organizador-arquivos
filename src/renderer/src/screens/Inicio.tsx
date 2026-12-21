@@ -4,13 +4,27 @@ import { mola } from '../motion/variantes'
 
 interface Props {
   carregando: boolean
+  /** Pasta da última organização que ainda pode ser desfeita, se houver. */
+  desfazivel: string | null
   aoEscolher: () => void
   aoSoltar: (pasta: string) => void
+  aoDesfazer: () => void
+}
+
+// Só o nome da pasta, sem o caminho inteiro ("C:\Users\Ana\Downloads" → "Downloads").
+function nomeDaPasta(caminho: string): string {
+  return caminho.split(/[\\/]/).filter(Boolean).pop() ?? caminho
 }
 
 // A área de soltar é o "palco": ao escolher a pasta ela se transforma no primeiro cartão da
 // prévia (mesmo layoutId).
-export function Inicio({ carregando, aoEscolher, aoSoltar }: Props): React.JSX.Element {
+export function Inicio({
+  carregando,
+  desfazivel,
+  aoEscolher,
+  aoSoltar,
+  aoDesfazer
+}: Props): React.JSX.Element {
   const [sobre, setSobre] = useState(false)
 
   return (
@@ -83,6 +97,30 @@ export function Inicio({ carregando, aoEscolher, aoSoltar }: Props): React.JSX.E
           )}
         </AnimatePresence>
       </motion.div>
+      <AnimatePresence initial={false}>
+        {desfazivel && !carregando && (
+          <motion.div
+            key="desfazer-ultima"
+            className="desfazer-ultima"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6, transition: { duration: 0.15 } }}
+            transition={mola.suave}
+          >
+            <motion.button
+              type="button"
+              className="botao"
+              onClick={aoDesfazer}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              transition={mola.viva}
+            >
+              Desfazer a última organização
+            </motion.button>
+            <span>Pasta “{nomeDaPasta(desfazivel)}”</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.section>
   )
 }

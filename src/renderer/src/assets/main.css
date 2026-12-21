@@ -197,6 +197,20 @@ h2 {
   gap: 14px;
 }
 
+.desfazer-ultima {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.desfazer-ultima span {
+  color: var(--suave);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
 .subtitulo {
   margin: 0 0 6px;
   color: var(--suave);

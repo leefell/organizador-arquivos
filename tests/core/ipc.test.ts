@@ -159,6 +159,35 @@ describe('handlers', () => {
     await expect(fs.stat(path.join(pasta, 'foto.jpg'))).resolves.toBeTruthy()
   })
 
+  test('ultimaOrganizacao: a pasta da última organização desfazível, mesmo depois de reabrir', async () => {
+    const h = novo()
+    expect(await h.ultimaOrganizacao()).toBeNull()
+    await h.previsualizar(pasta)
+    await h.organizar()
+    expect(await h.ultimaOrganizacao()).toEqual({ pasta })
+    // O app fechado e aberto de novo: outros handlers, mesmo diário.
+    const reaberto = novo()
+    expect(await reaberto.ultimaOrganizacao()).toEqual({ pasta })
+    await reaberto.desfazer()
+    expect(await reaberto.ultimaOrganizacao()).toBeNull()
+  })
+
+  test('ultimaOrganizacao é null com organização interrompida e volta depois de manterAssim', async () => {
+    const store = criarDiarioStore(dirStore)
+    await store.gravar({
+      id: 'y',
+      pasta,
+      criadoEm: new Date().toISOString(),
+      estado: 'em-andamento',
+      pastasCriadas: [],
+      itens: []
+    })
+    const h = novo()
+    expect(await h.ultimaOrganizacao()).toBeNull()
+    await h.manterAssim()
+    expect(await h.ultimaOrganizacao()).toEqual({ pasta })
+  })
+
   test('desfazer sem nada rejeita com nada-para-desfazer', async () => {
     await expect(novo().desfazer()).rejects.toThrow('nada-para-desfazer')
   })

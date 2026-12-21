@@ -32,6 +32,7 @@ export async function registrarIpc(janela: () => BrowserWindow | null): Promise<
   ipcMain.handle('organizar', () => h.organizar())
   ipcMain.handle('desfazer', () => h.desfazer())
   ipcMain.handle('tem-desfazer', () => h.temDesfazer())
+  ipcMain.handle('ultima-organizacao', () => h.ultimaOrganizacao())
   ipcMain.handle('verificar-interrupcao', () => h.verificarInterrupcao())
   ipcMain.handle('manter-assim', () => h.manterAssim())
 }

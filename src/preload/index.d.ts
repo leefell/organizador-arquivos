@@ -9,6 +9,7 @@ export interface OrganizadorApi {
   organizar(): Promise<Relatorio>
   desfazer(): Promise<Relatorio>
   temDesfazer(): Promise<boolean>
+  ultimaOrganizacao(): Promise<{ pasta: string } | null>
   verificarInterrupcao(): Promise<{ pasta: string; movidos: number } | null>
   manterAssim(): Promise<void>
   aoProgredir(cb: (p: Progresso) => void): () => void
