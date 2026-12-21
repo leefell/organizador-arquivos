@@ -19,7 +19,6 @@
     "build:win": "npm run build && electron-builder --win"
   },
   "dependencies": {
-    "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "motion": "^15.0.3"
   },

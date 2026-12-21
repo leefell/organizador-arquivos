@@ -4,12 +4,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   main: {},
-  preload: {
-    build: {
-      // sandbox: o preload só pode dar require('electron'); empacota o resto
-      externalizeDeps: { exclude: ['@electron-toolkit/preload'] }
-    }
-  },
+  preload: {},
   renderer: {
     resolve: {
       alias: {
