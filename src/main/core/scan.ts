@@ -12,7 +12,8 @@ function norm(p: string): string {
 
 function dentroDe(pasta: string, base: string): boolean {
   const rel = path.relative(base, pasta)
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+  // `..foo` é uma pasta de dentro; só `..` (ou `..\…`) sai da base. Outro disco vira caminho absoluto.
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))
 }
 
 function pastasProibidas(): string[] {

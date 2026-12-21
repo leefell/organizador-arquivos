@@ -64,6 +64,10 @@ describe('validarPasta', () => {
     expect(await validarPasta(path.join(process.env.SystemRoot!, 'nao-existe-xyz'))).toBe('pasta-proibida')
   })
 
+  test('pasta com nome começando por dois pontos dentro de pasta do sistema é proibida', async () => {
+    expect(await validarPasta(path.join(process.env.SystemRoot!, '..foo'))).toBe('pasta-proibida')
+  })
+
   test('pasta inexistente', async () => {
     expect(await validarPasta(path.join(dir, 'nao-existe'))).toBe('pasta-inexistente')
   })
