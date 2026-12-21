@@ -123,6 +123,19 @@ describe('executar', () => {
     expect(await fs.readdir(pasta)).not.toContain('ultimo-diario.json')
   })
 
+  test('pasta posta no lugar do arquivo depois da prévia nunca é movida', async () => {
+    await criar('a.jpg', 'b.pdf')
+    const plano = await planejar()
+    await fs.rm(path.join(pasta, 'a.jpg'))
+    await criar('a.jpg/dentro.txt')
+
+    const rel = await executar(plano, criarDiarioStore(dirDiario))
+    expect(rel).toEqual({ movidos: 1, pulados: [{ nome: 'a.jpg', motivo: 'erro' }] })
+    expect(await existe(path.join(pasta, 'a.jpg', 'dentro.txt'))).toBe(true)
+    expect(await existe(path.join(pasta, 'Imagens', 'a.jpg'))).toBe(false)
+    expect(await existe(path.join(pasta, 'Documentos', 'b.pdf'))).toBe(true)
+  })
+
   test('onProgresso chamado para cada item com feitos 1, 2, 3', async () => {
     await criar('a.jpg', 'b.pdf', 'c.mp3')
     const plano = await planejar()

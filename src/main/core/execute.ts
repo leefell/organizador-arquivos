@@ -10,6 +10,8 @@ export interface FsOps {
   rename(a: string, b: string): Promise<void>
   mkdir(p: string): Promise<void>
   exists(p: string): Promise<boolean>
+  /** Se o caminho é um arquivo comum (não pasta). Falha como `fs.stat` se não der para ver. */
+  ehArquivo(p: string): Promise<boolean>
 }
 
 export const fsPadrao: FsOps = {
@@ -25,7 +27,8 @@ export const fsPadrao: FsOps = {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false
       throw e
     }
-  }
+  },
+  ehArquivo: async (p) => (await fs.stat(p)).isFile()
 }
 
 export function motivoDoErro(e: unknown): MotivoPulo {
@@ -138,6 +141,16 @@ async function executarSemTrava(
         if (motivo === null) {
           item.para = para
           await store.registrar({ tipo: 'destino', indice, para })
+        }
+      }
+      // Subpastas nunca são movidas: se uma pasta tomou o lugar do arquivo, ele fica de fora.
+      if (motivo === null) {
+        try {
+          if (!(await ops.ehArquivo(m.de))) motivo = 'erro'
+        } catch (e) {
+          if (!temCodigo(e)) throw e
+          const code = (e as NodeJS.ErrnoException).code
+          motivo = code === 'ENOENT' ? 'nao-encontrado' : motivoDoErro(e)
         }
       }
       if (motivo === null) {
