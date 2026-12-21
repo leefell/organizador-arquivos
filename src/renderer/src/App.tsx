@@ -17,9 +17,12 @@ function App(): React.JSX.Element {
   useEffect(() => {
     const api = window.organizador
     const parar = api.aoProgredir((p) => enviar({ tipo: 'progresso', p }))
-    api.verificarInterrupcao().then((r) => {
-      if (r) enviar({ tipo: 'interrompida', pasta: r.pasta, movidos: r.movidos })
-    })
+    api
+      .verificarInterrupcao()
+      .then((r) => {
+        if (r) enviar({ tipo: 'interrompida', pasta: r.pasta, movidos: r.movidos })
+      })
+      .catch(() => {})
     return parar
   }, [])
 
@@ -72,8 +75,12 @@ function App(): React.JSX.Element {
   }
 
   const manterAssim = async (): Promise<void> => {
-    await window.organizador.manterAssim()
-    enviar({ tipo: 'voltarInicio' })
+    try {
+      await window.organizador.manterAssim()
+      enviar({ tipo: 'voltarInicio' })
+    } catch (e) {
+      await falhar(e)
+    }
   }
 
   const voltar = (): void => enviar({ tipo: 'voltarInicio' })

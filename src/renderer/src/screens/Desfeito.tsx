@@ -1,4 +1,5 @@
 import type { Relatorio } from '../../../main/core/types'
+import { contar } from '../texto'
 import { Pulados } from './Pulados'
 
 interface Props {
@@ -8,15 +9,24 @@ interface Props {
   aoVoltar: () => void
 }
 
-export function Desfeito({ relatorio, podeDesfazer, aoDesfazer, aoVoltar }: Props): React.JSX.Element {
+export function Desfeito({
+  relatorio,
+  podeDesfazer,
+  aoDesfazer,
+  aoVoltar
+}: Props): React.JSX.Element {
   return (
     <section className="tela">
-      <h1>Tudo certo! {relatorio.movidos} arquivos voltaram para o lugar.</h1>
+      <h1>
+        Tudo certo! {relatorio.movidos}{' '}
+        {contar(relatorio.movidos, 'arquivo voltou para o lugar', 'arquivos voltaram para o lugar')}
+        .
+      </h1>
       <Pulados itens={relatorio.pulados} />
       {podeDesfazer && (
         <p>
-          Alguns arquivos não puderam voltar agora. Feche os programas que estão usando eles e
-          tente de novo.
+          Alguns arquivos não puderam voltar agora. Feche os programas que estão usando eles e tente
+          de novo.
         </p>
       )}
       <div className="acoes">

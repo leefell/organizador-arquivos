@@ -18,8 +18,7 @@ const TEXTO_FALHA: Record<MotivoFalha, string> = {
 }
 
 type Props = { aoVoltar: () => void } & (
-  | { erro: ErroPasta; motivo?: undefined }
-  | { motivo: MotivoFalha; erro?: undefined }
+  { erro: ErroPasta; motivo?: undefined } | { motivo: MotivoFalha; erro?: undefined }
 )
 
 export function Erro({ erro, motivo, aoVoltar }: Props): React.JSX.Element {

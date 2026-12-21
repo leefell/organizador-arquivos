@@ -1,3 +1,5 @@
+import { contar } from '../texto'
+
 interface Props {
   movidos: number
   aoDesfazer: () => void
@@ -8,7 +10,8 @@ export function Recuperacao({ movidos, aoDesfazer, aoManter }: Props): React.JSX
   return (
     <section className="tela">
       <h1>
-        A última organização foi interrompida. {movidos} arquivos já tinham sido movidos.
+        A última organização foi interrompida. {movidos}{' '}
+        {contar(movidos, 'arquivo já tinha sido movido', 'arquivos já tinham sido movidos')}.
       </h1>
       <div className="acoes">
         <button type="button" className="botao principal" onClick={aoDesfazer}>
