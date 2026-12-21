@@ -45,10 +45,11 @@ export function criarHandlers(deps: DepsHandlers): Handlers {
     },
 
     async organizar() {
-      if (!planoAtual) throw new Error('sem-previa')
-      const relatorio = await executar(planoAtual, store, onProgresso)
+      // Pega o plano antes de qualquer await: duas chamadas seguidas nunca executam o mesmo plano.
+      const plano = planoAtual
       planoAtual = null
-      return relatorio
+      if (!plano) throw new Error('sem-previa')
+      return executar(plano, store, onProgresso)
     },
 
     desfazer: () => desfazer(store, onProgresso),

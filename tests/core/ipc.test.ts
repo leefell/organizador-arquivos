@@ -59,14 +59,34 @@ describe('handlers', () => {
   })
 
   test('organizar sem previsualizar rejeita', async () => {
-    await expect(novo().organizar()).rejects.toThrow()
+    await expect(novo().organizar()).rejects.toThrow('sem-previa')
   })
 
   test('organizar duas vezes sem nova previa rejeita', async () => {
     const h = novo()
     await h.previsualizar(pasta)
     await h.organizar()
-    await expect(h.organizar()).rejects.toThrow()
+    await expect(h.organizar()).rejects.toThrow('sem-previa')
+  })
+
+  test('duas organizar em paralelo: a segunda rejeita e o desfazer continua valendo', async () => {
+    const h = novo()
+    await h.previsualizar(pasta)
+    const [a, b] = await Promise.allSettled([h.organizar(), h.organizar()])
+    expect(a.status).toBe('fulfilled')
+    expect(b.status).toBe('rejected')
+    expect((b as PromiseRejectedResult).reason.message).toBe('sem-previa')
+    expect(await h.temDesfazer()).toBe(true)
+    await h.desfazer()
+    await expect(fs.stat(path.join(pasta, 'foto.jpg'))).resolves.toBeTruthy()
+    await expect(fs.stat(path.join(pasta, 'nota.pdf'))).resolves.toBeTruthy()
+  })
+
+  test('previsualizar que falha depois de uma boa limpa o plano', async () => {
+    const h = novo()
+    await h.previsualizar(pasta)
+    expect((await h.previsualizar(path.join(raiz, 'nada'))).ok).toBe(false)
+    await expect(h.organizar()).rejects.toThrow('sem-previa')
   })
 
   test('pasta proibida', async () => {

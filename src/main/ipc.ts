@@ -3,19 +3,25 @@ import { promises as fs } from 'node:fs'
 import { criarDiarioStore } from './core/journal'
 import { criarHandlers } from './handlers'
 
-export async function registrarIpc(janela: BrowserWindow): Promise<void> {
+/** Prepara a pasta do diário e liga os canais; deve rodar antes de a janela carregar. */
+export async function registrarIpc(janela: () => BrowserWindow | null): Promise<void> {
   const dir = app.getPath('userData')
   await fs.mkdir(dir, { recursive: true })
 
   const h = criarHandlers({
     store: criarDiarioStore(dir),
     onProgresso: (p) => {
-      if (!janela.isDestroyed()) janela.webContents.send('progresso', p)
+      const j = janela()
+      if (j && !j.isDestroyed()) j.webContents.send('progresso', p)
     }
   })
 
   ipcMain.handle('escolher-pasta', async () => {
-    const r = await dialog.showOpenDialog(janela, { properties: ['openDirectory'] })
+    const r = await (() => {
+      const j = janela()
+      const opcoes = { properties: ['openDirectory' as const] }
+      return j ? dialog.showOpenDialog(j, opcoes) : dialog.showOpenDialog(opcoes)
+    })()
     return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0]
   })
   ipcMain.handle('previsualizar', (_e, pasta: unknown) =>

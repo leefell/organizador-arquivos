@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow } from 'electron'
+import { app, dialog, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -26,7 +26,6 @@ function createWindow(): void {
   mainWindow.on('closed', () => {
     janelaPrincipal = null
   })
-  registrarIpc(mainWindow).catch((e) => console.error(e))
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
@@ -58,11 +57,21 @@ if (!app.requestSingleInstanceLock()) {
     janelaPrincipal.focus()
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     electronApp.setAppUserModelId('com.electron')
     app.on('browser-window-created', (_, window) => {
       optimizer.watchWindowShortcuts(window)
     })
+    try {
+      await registrarIpc(() => janelaPrincipal)
+    } catch {
+      dialog.showErrorBox(
+        'Organizador de Arquivos',
+        'Não foi possível preparar o programa para uso. Feche e abra novamente.'
+      )
+      app.quit()
+      return
+    }
     createWindow()
   })
 
