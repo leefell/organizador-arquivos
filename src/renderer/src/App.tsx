@@ -1,8 +1,11 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
+import type { Plano, Progresso } from '../../main/core/types'
 import { motivoDaFalha, reduzir, type Tela } from './state'
+import { tela as varianteTela } from './motion/variantes'
 import { Inicio } from './screens/Inicio'
 import { Previa } from './screens/Previa'
-import { Organizando } from './screens/Organizando'
+import { Organizando, type GrupoPalco } from './screens/Organizando'
 import { Concluido } from './screens/Concluido'
 import { Desfeito } from './screens/Desfeito'
 import { Vazia } from './screens/Vazia'
@@ -11,12 +14,49 @@ import { Erro } from './screens/Erro'
 
 const inicial: Tela = { tipo: 'inicio' }
 
+const emCoreografia = (t: Tela): boolean => t.tipo === 'organizando' || t.tipo === 'desfazendo'
+const terminal = (t: Tela): boolean => t.tipo === 'concluido' || t.tipo === 'desfeito'
+
+// Telas que dividem a mesma cena: a área de soltar vira a prévia sem trocar de cena.
+function cena(t: Tela): string {
+  return t.tipo === 'inicio' || t.tipo === 'carregando' || t.tipo === 'previa' ? 'escolha' : t.tipo
+}
+
+// Na volta, cada cartão começa com o que foi para ele (o plano menos os pulados).
+function gruposDaVolta(plano: Plano | null, pulados: string[]): GrupoPalco[] {
+  if (!plano) return []
+  const fora = new Set(pulados.map((n) => n.toLowerCase()))
+  return plano.grupos
+    .map((g) => ({
+      categoria: g.categoria,
+      nomePasta: g.nomePasta,
+      inicial: g.arquivos.filter((a) => !fora.has(a.toLowerCase())).length
+    }))
+    .filter((g) => g.inicial > 0)
+}
+
 function App(): React.JSX.Element {
   const [tela, enviar] = useReducer(reduzir, inicial)
+  // Todos os progressos da execução atual: a tela de organizar toca essa fita no seu ritmo.
+  const fita = useRef<Progresso[]>([])
+  // A última organização concluída, para a volta saber de quais cartões os arquivos saem.
+  const [ultima, setUltima] = useState<{ plano: Plano; pulados: string[] } | null>(null)
+
+  // A tela exibida segura "organizando/desfazendo" até a animação alcançar o trabalho real;
+  // o resto passa direto. O redutor não muda.
+  const [exibida, setExibida] = useState<Tela>(tela)
+  if (exibida !== tela && !(emCoreografia(exibida) && terminal(tela))) setExibida(tela)
+  if (tela.tipo === 'concluido' && ultima?.plano !== tela.plano)
+    setUltima({ plano: tela.plano, pulados: tela.relatorio.pulados.map((p) => p.nome) })
+  // Depois de desfeito, as contas do plano não valem mais (uma nova tentativa recomeça sem elas).
+  if ((tela.tipo === 'inicio' || tela.tipo === 'desfeito') && ultima) setUltima(null)
 
   useEffect(() => {
     const api = window.organizador
-    const parar = api.aoProgredir((p) => enviar({ tipo: 'progresso', p }))
+    const parar = api.aoProgredir((p) => {
+      fita.current.push(p)
+      enviar({ tipo: 'progresso', p })
+    })
     api
       .verificarInterrupcao()
       .then((r) => {
@@ -56,6 +96,7 @@ function App(): React.JSX.Element {
   }
 
   const organizar = async (): Promise<void> => {
+    fita.current = []
     enviar({ tipo: 'confirmou' })
     try {
       enviar({ tipo: 'terminou', relatorio: await window.organizador.organizar() })
@@ -65,6 +106,7 @@ function App(): React.JSX.Element {
   }
 
   const desfazer = async (): Promise<void> => {
+    fita.current = []
     enviar({ tipo: 'desfazer' })
     try {
       enviar({ tipo: 'desfez', relatorio: await window.organizador.desfazer() })
@@ -86,22 +128,43 @@ function App(): React.JSX.Element {
   const voltar = (): void => enviar({ tipo: 'voltarInicio' })
 
   return (
-    <main className="app">
-      <Conteudo
-        tela={tela}
-        escolher={escolher}
-        soltar={olhar}
-        organizar={organizar}
-        desfazer={desfazer}
-        manterAssim={manterAssim}
-        voltar={voltar}
-      />
-    </main>
+    <MotionConfig reducedMotion="user">
+      <main className="app">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={cena(exibida)}
+            className="cena"
+            variants={varianteTela}
+            initial="inicial"
+            animate="visivel"
+            exit="saindo"
+          >
+            <Conteudo
+              tela={exibida}
+              fita={fita}
+              fim={exibida !== tela}
+              gruposVolta={gruposDaVolta(ultima?.plano ?? null, ultima?.pulados ?? [])}
+              alcancou={() => setExibida(tela)}
+              escolher={escolher}
+              soltar={olhar}
+              organizar={organizar}
+              desfazer={desfazer}
+              manterAssim={manterAssim}
+              voltar={voltar}
+            />
+          </motion.div>
+        </AnimatePresence>
+      </main>
+    </MotionConfig>
   )
 }
 
 interface ConteudoProps {
   tela: Tela
+  fita: React.RefObject<Progresso[]>
+  fim: boolean
+  gruposVolta: GrupoPalco[]
+  alcancou: () => void
   escolher: () => void
   soltar: (pasta: string) => void
   organizar: () => void
@@ -113,24 +176,65 @@ interface ConteudoProps {
 function Conteudo({ tela, ...a }: ConteudoProps): React.JSX.Element {
   switch (tela.tipo) {
     case 'inicio':
-      return <Inicio aoEscolher={a.escolher} aoSoltar={a.soltar} />
     case 'carregando':
-      return (
-        <section className="tela">
-          <h1>Olhando a pasta…</h1>
-          <progress />
-        </section>
-      )
     case 'previa':
-      return <Previa plano={tela.plano} aoOrganizar={a.organizar} aoCancelar={a.voltar} />
+      return (
+        <LayoutGroup>
+          <AnimatePresence mode="popLayout" initial={false}>
+            {tela.tipo === 'previa' ? (
+              <Previa
+                key="previa"
+                plano={tela.plano}
+                aoOrganizar={a.organizar}
+                aoCancelar={a.voltar}
+              />
+            ) : (
+              <Inicio
+                key="inicio"
+                carregando={tela.tipo === 'carregando'}
+                aoEscolher={a.escolher}
+                aoSoltar={a.soltar}
+              />
+            )}
+          </AnimatePresence>
+        </LayoutGroup>
+      )
     case 'vazia':
       return <Vazia aoVoltar={a.voltar} />
     case 'organizando':
-      return <Organizando titulo="Organizando…" progresso={tela.progresso} />
+      return (
+        <Organizando
+          titulo="Organizando…"
+          sentido="ida"
+          grupos={tela.plano.grupos.map((g) => ({
+            categoria: g.categoria,
+            nomePasta: g.nomePasta
+          }))}
+          fita={a.fita}
+          fim={a.fim}
+          aoTerminar={a.alcancou}
+        />
+      )
     case 'concluido':
-      return <Concluido relatorio={tela.relatorio} aoDesfazer={a.desfazer} aoVoltar={a.voltar} />
+      return (
+        <Concluido
+          relatorio={tela.relatorio}
+          plano={tela.plano}
+          aoDesfazer={a.desfazer}
+          aoVoltar={a.voltar}
+        />
+      )
     case 'desfazendo':
-      return <Organizando titulo="Desfazendo…" progresso={tela.progresso} />
+      return (
+        <Organizando
+          titulo="Desfazendo…"
+          sentido="volta"
+          grupos={a.gruposVolta}
+          fita={a.fita}
+          fim={a.fim}
+          aoTerminar={a.alcancou}
+        />
+      )
     case 'desfeito':
       return (
         <Desfeito

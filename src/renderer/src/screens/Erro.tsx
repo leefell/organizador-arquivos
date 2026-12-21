@@ -1,3 +1,5 @@
+import { motion } from 'motion/react'
+import { cascata, surgir } from '../motion/variantes'
 import type { ErroPasta } from '../../../main/core/types'
 import type { MotivoFalha } from '../state'
 
@@ -24,13 +26,13 @@ type Props = { aoVoltar: () => void } & (
 export function Erro({ erro, motivo, aoVoltar }: Props): React.JSX.Element {
   const texto = erro ? TEXTO_PASTA[erro] : TEXTO_FALHA[motivo as MotivoFalha]
   return (
-    <section className="tela">
-      <h1>{texto}</h1>
-      <div className="acoes">
+    <motion.section className="tela" variants={cascata(0.08, 0.1)}>
+      <motion.h1 variants={surgir}>{texto}</motion.h1>
+      <motion.div className="acoes" variants={surgir}>
         <button type="button" className="botao principal" onClick={aoVoltar}>
           Voltar ao início
         </button>
-      </div>
-    </section>
+      </motion.div>
+    </motion.section>
   )
 }

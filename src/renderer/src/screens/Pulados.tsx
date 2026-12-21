@@ -1,4 +1,6 @@
+import { motion } from 'motion/react'
 import type { ItemPulado, MotivoPulo } from '../../../main/core/types'
+import { calmo } from '../motion/variantes'
 
 const TEXTO: Record<MotivoPulo, string> = {
   'em-uso': 'Estava aberto em outro programa',
@@ -8,10 +10,11 @@ const TEXTO: Record<MotivoPulo, string> = {
   erro: 'Algo deu errado com este arquivo'
 }
 
+// Aparece com calma, sem cor de alerta: são arquivos que só ficaram onde estavam.
 export function Pulados({ itens }: { itens: ItemPulado[] }): React.JSX.Element | null {
   if (itens.length === 0) return null
   return (
-    <div className="pulados">
+    <motion.div className="pulados" variants={calmo} initial="inicial" animate="visivel">
       <p>Estes arquivos ficaram onde estavam:</p>
       <ul>
         {itens.map((p, i) => (
@@ -21,6 +24,6 @@ export function Pulados({ itens }: { itens: ItemPulado[] }): React.JSX.Element |
           </li>
         ))}
       </ul>
-    </div>
+    </motion.div>
   )
 }
