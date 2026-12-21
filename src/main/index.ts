@@ -58,7 +58,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(async () => {
-    electronApp.setAppUserModelId('com.electron')
+    electronApp.setAppUserModelId('com.organizador.arquivos')
     app.on('browser-window-created', (_, window) => {
       optimizer.watchWindowShortcuts(window)
     })
