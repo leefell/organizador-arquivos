@@ -1,0 +1,68 @@
+import type { ErroPasta, Plano, Progresso, Relatorio } from './core/types'
+import type { DiarioStore } from './core/journal'
+import type { LerOcultos } from './core/hidden'
+import { validarPasta, varrer } from './core/scan'
+import { montarPlano } from './core/plan'
+import { executar } from './core/execute'
+import { desfazer, manterAssim, verificarInterrupcao } from './core/undo'
+
+export type ResultadoPrevia = { ok: true; plano: Plano } | { ok: false; erro: ErroPasta }
+
+export interface DepsHandlers {
+  store: DiarioStore
+  lerOcultos?: LerOcultos
+  onProgresso?: (p: Progresso) => void
+}
+
+export interface Handlers {
+  previsualizar(pasta: string): Promise<ResultadoPrevia>
+  organizar(): Promise<Relatorio>
+  desfazer(): Promise<Relatorio>
+  temDesfazer(): Promise<boolean>
+  verificarInterrupcao(): Promise<{ pasta: string; movidos: number } | null>
+  manterAssim(): Promise<void>
+}
+
+export function criarHandlers(deps: DepsHandlers): Handlers {
+  const { store, lerOcultos, onProgresso } = deps
+  // O plano fica só no processo principal: o renderer nunca envia caminhos para organizar.
+  let planoAtual: Plano | null = null
+
+  return {
+    async previsualizar(pasta) {
+      planoAtual = null
+      const erro = await validarPasta(pasta)
+      if (erro) return { ok: false, erro }
+      try {
+        const arquivos = await varrer(pasta, lerOcultos)
+        const plano = await montarPlano(pasta, arquivos)
+        planoAtual = plano
+        return { ok: true, plano }
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException)?.code
+        return { ok: false, erro: code === 'EPERM' || code === 'EACCES' ? 'sem-permissao' : 'pasta-inexistente' }
+      }
+    },
+
+    async organizar() {
+      if (!planoAtual) throw new Error('sem-previa')
+      const relatorio = await executar(planoAtual, store, onProgresso)
+      planoAtual = null
+      return relatorio
+    },
+
+    desfazer: () => desfazer(store, onProgresso),
+
+    async temDesfazer() {
+      return (await store.ler())?.estado === 'concluido'
+    },
+
+    async verificarInterrupcao() {
+      const d = await verificarInterrupcao(store)
+      if (!d) return null
+      return { pasta: d.pasta, movidos: d.itens.filter((i) => i.estado === 'movido').length }
+    },
+
+    manterAssim: () => manterAssim(store)
+  }
+}

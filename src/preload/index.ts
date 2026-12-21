@@ -1,22 +1,23 @@
-import { contextBridge } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { Progresso } from '../main/core/types'
+import type { OrganizadorApi } from './index.d'
 
-// Custom APIs for renderer
-const api = {}
-
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
-    contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
+const api: OrganizadorApi = {
+  escolherPasta: () => ipcRenderer.invoke('escolher-pasta'),
+  caminhoDoArquivoArrastado: (f) => webUtils.getPathForFile(f),
+  previsualizar: (pasta) => ipcRenderer.invoke('previsualizar', pasta),
+  organizar: () => ipcRenderer.invoke('organizar'),
+  desfazer: () => ipcRenderer.invoke('desfazer'),
+  temDesfazer: () => ipcRenderer.invoke('tem-desfazer'),
+  verificarInterrupcao: () => ipcRenderer.invoke('verificar-interrupcao'),
+  manterAssim: () => ipcRenderer.invoke('manter-assim'),
+  aoProgredir: (cb) => {
+    const ouvinte = (_e: unknown, p: Progresso): void => cb(p)
+    ipcRenderer.on('progresso', ouvinte)
+    return () => {
+      ipcRenderer.removeListener('progresso', ouvinte)
+    }
   }
-} else {
-  // @ts-ignore (define in dts)
-  window.electron = electronAPI
-  // @ts-ignore (define in dts)
-  window.api = api
 }
+
+contextBridge.exposeInMainWorld('organizador', api)
