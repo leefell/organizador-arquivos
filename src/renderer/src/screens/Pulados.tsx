@@ -10,20 +10,35 @@ const TEXTO: Record<MotivoPulo, string> = {
   erro: 'Algo deu errado com este arquivo'
 }
 
-// Aparece com calma, sem cor de alerta: são arquivos que só ficaram onde estavam.
-export function Pulados({ itens }: { itens: ItemPulado[] }): React.JSX.Element | null {
-  if (itens.length === 0) return null
+function Lista({ titulo, itens }: { titulo: string; itens: ItemPulado[] }): React.JSX.Element {
   return (
-    <motion.div className="pulados" variants={calmo} initial="inicial" animate="visivel">
-      <p>Estes arquivos ficaram onde estavam:</p>
+    <>
+      <p>{titulo}</p>
       <ul>
         {itens.map((p, i) => (
           <li key={`${p.nome}-${i}`}>
             <strong>{p.nome}</strong>
+            {p.ondeEsta && <span className="onde">Está em {p.ondeEsta}</span>}
             <span>{TEXTO[p.motivo]}</span>
           </li>
         ))}
       </ul>
+    </>
+  )
+}
+
+// Aparece com calma, sem cor de alerta. No desfazer, um arquivo que não pôde voltar continua
+// dentro da pasta organizada: a lista diz onde ele está.
+export function Pulados({ itens }: { itens: ItemPulado[] }): React.JSX.Element | null {
+  if (itens.length === 0) return null
+  const naPastaOrganizada = itens.filter((p) => p.ondeEsta)
+  const noLugar = itens.filter((p) => !p.ondeEsta)
+  return (
+    <motion.div className="pulados" variants={calmo} initial="inicial" animate="visivel">
+      {naPastaOrganizada.length > 0 && (
+        <Lista titulo="Estes arquivos continuam na pasta organizada:" itens={naPastaOrganizada} />
+      )}
+      {noLugar.length > 0 && <Lista titulo="Estes arquivos ficaram onde estavam:" itens={noLugar} />}
     </motion.div>
   )
 }

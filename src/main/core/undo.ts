@@ -75,7 +75,12 @@ async function desfazerSemTrava(
         }
       }
     }
-    if (motivo !== null) pulados.push({ nome, motivo })
+    if (motivo !== null) {
+      // Ficou no destino (na pasta da categoria, talvez com outro nome): dizer onde está.
+      const pulado: ItemPulado = { nome, motivo }
+      if (noDestino === true) pulado.ondeEsta = path.relative(diario.pasta, item.para)
+      pulados.push(pulado)
+    }
     onProgresso?.({ feitos: i + 1, total, nome, categoria: classificar(nome) })
   }
 

@@ -6,7 +6,11 @@ export interface GrupoPrevia { categoria: Categoria; nomePasta: string; arquivos
 export interface Plano { pasta: string; movimentos: Movimento[]; grupos: GrupoPrevia[]; pastasACriar: string[] }
 
 export type MotivoPulo = 'em-uso' | 'sem-permissao' | 'nao-encontrado' | 'destino-ocupado' | 'erro'
-export interface ItemPulado { nome: string; motivo: MotivoPulo }
+/**
+ * `ondeEsta`: no desfazer, quando o arquivo continua dentro da pasta organizada, onde ele está
+ * (relativo à pasta escolhida, ex. "Imagens\\foto (2).jpg").
+ */
+export interface ItemPulado { nome: string; motivo: MotivoPulo; ondeEsta?: string }
 export interface Relatorio { movidos: number; pulados: ItemPulado[] }
 export interface Progresso { feitos: number; total: number; nome: string; categoria: Categoria }
 

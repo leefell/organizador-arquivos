@@ -547,3 +547,11 @@ h2 {
 .pulados span {
   color: var(--suave);
 }
+
+.pulados .onde {
+  color: var(--texto);
+}
+
+.pulados ul + p {
+  margin-top: 12px;
+}

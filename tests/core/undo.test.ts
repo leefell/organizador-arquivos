@@ -133,7 +133,10 @@ describe('desfazer', () => {
     await fs.writeFile(path.join(pasta, 'a.jpg'), 'novo')
 
     const rel = await desfazer(store)
-    expect(rel).toEqual({ movidos: 1, pulados: [{ nome: 'a.jpg', motivo: 'destino-ocupado' }] })
+    expect(rel).toEqual({
+      movidos: 1,
+      pulados: [{ nome: 'a.jpg', motivo: 'destino-ocupado', ondeEsta: path.join('Imagens', 'a.jpg') }]
+    })
     expect(await fs.readFile(path.join(pasta, 'a.jpg'), 'utf8')).toBe('novo')
     expect(await fs.readFile(path.join(pasta, 'Imagens', 'a.jpg'), 'utf8')).toBe('a.jpg')
     expect(await existe(path.join(pasta, 'b.pdf'))).toBe(true)
@@ -207,7 +210,10 @@ describe('desfazer', () => {
         await fs.rename(a, b)
       }
     })
-    expect(rel).toEqual({ movidos: 1, pulados: [{ nome: 'a.jpg', motivo: 'em-uso' }] })
+    expect(rel).toEqual({
+      movidos: 1,
+      pulados: [{ nome: 'a.jpg', motivo: 'em-uso', ondeEsta: path.join('Imagens', 'a.jpg') }]
+    })
     expect((await store.ler())?.estado).toBe('concluido')
 
     expect(await desfazer(store)).toEqual({ movidos: 1, pulados: [] })
@@ -220,8 +226,31 @@ describe('desfazer', () => {
     const store = criarDiarioStore(dirDiario)
     await executar(await planejar(), store)
     await fs.writeFile(path.join(pasta, 'a.jpg'), 'novo')
-    expect((await desfazer(store)).pulados).toEqual([{ nome: 'a.jpg', motivo: 'destino-ocupado' }])
+    expect((await desfazer(store)).pulados).toEqual([
+      { nome: 'a.jpg', motivo: 'destino-ocupado', ondeEsta: path.join('Imagens', 'a.jpg') }
+    ])
     expect((await store.ler())?.estado).toBe('desfeito')
+  })
+
+  test('pulado que continua na pasta organizada diz onde está, com o nome que recebeu', async () => {
+    await criar('Imagens/foto.jpg', 'foto.jpg')
+    const store = criarDiarioStore(dirDiario)
+    await executar(await planejar(), store)
+    expect(await existe(path.join(pasta, 'Imagens', 'foto (2).jpg'))).toBe(true)
+    await fs.writeFile(path.join(pasta, 'foto.jpg'), 'novo')
+
+    const rel = await desfazer(store)
+    expect(rel.pulados).toEqual([
+      { nome: 'foto.jpg', motivo: 'destino-ocupado', ondeEsta: path.join('Imagens', 'foto (2).jpg') }
+    ])
+  })
+
+  test('pulado que não está mais na pasta organizada não diz onde está', async () => {
+    await criar('a.jpg')
+    const store = criarDiarioStore(dirDiario)
+    await executar(await planejar(), store)
+    await fs.rm(path.join(pasta, 'Imagens', 'a.jpg'))
+    expect((await desfazer(store)).pulados).toEqual([{ nome: 'a.jpg', motivo: 'nao-encontrado' }])
   })
 
   test('desfazer duas vezes: a segunda rejeita com nada-para-desfazer', async () => {
