@@ -1,0 +1,65 @@
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import type { ErroPasta } from './types'
+import { lerNomesOcultos, type LerOcultos } from './hidden'
+
+const EXT_IGNORADAS = ['.crdownload', '.part', '.tmp', '.partial', '.download']
+const NOMES_IGNORADOS = ['desktop.ini', 'thumbs.db']
+
+function norm(p: string): string {
+  return path.resolve(p).toLowerCase()
+}
+
+function dentroDe(pasta: string, base: string): boolean {
+  const rel = path.relative(base, pasta)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+function pastasProibidas(): string[] {
+  const e = process.env
+  return [e.SystemRoot, e.ProgramFiles, e['ProgramFiles(x86)'], e.ProgramData]
+    .filter((v): v is string => !!v)
+    .map(norm)
+}
+
+export async function validarPasta(pasta: string): Promise<ErroPasta | null> {
+  const abs = path.resolve(pasta)
+  if (path.parse(pasta).root === abs) return 'pasta-proibida'
+  const baixa = norm(pasta)
+  if (pastasProibidas().some((p) => dentroDe(baixa, p))) return 'pasta-proibida'
+  try {
+    const st = await fs.stat(abs)
+    if (!st.isDirectory()) return 'pasta-inexistente'
+  } catch {
+    return 'pasta-inexistente'
+  }
+  try {
+    await fs.access(abs, fs.constants.R_OK)
+  } catch {
+    return 'sem-permissao'
+  }
+  return null
+}
+
+export async function varrer(pasta: string, lerOcultos: LerOcultos = lerNomesOcultos): Promise<string[]> {
+  const entradas = await fs.readdir(pasta, { withFileTypes: true })
+  let ocultos = new Set<string>()
+  try {
+    ocultos = await lerOcultos(pasta)
+  } catch {
+    ocultos = new Set()
+  }
+  return entradas
+    .filter((e) => e.isFile())
+    .map((e) => e.name)
+    .filter((nome) => {
+      const baixo = nome.toLowerCase()
+      return (
+        !ocultos.has(baixo) &&
+        !NOMES_IGNORADOS.includes(baixo) &&
+        !nome.startsWith('.') &&
+        !EXT_IGNORADAS.includes(path.extname(baixo))
+      )
+    })
+    .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+}
