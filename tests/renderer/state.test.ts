@@ -101,7 +101,11 @@ describe('reduzir', () => {
     expect(reduzir(f, { tipo: 'interrompida', pasta: 'C:\\x', movidos: 1 }).tipo).toBe('recuperacao')
   })
   it('falhou vale em qualquer tela de trabalho', () => {
-    expect(reduzir({ tipo: 'organizando', plano, progresso: null }, { tipo: 'falhou', motivo: 'sem-previa' })).toEqual({
+    expect(reduzir({ tipo: 'organizando', plano, progresso: null }, { tipo: 'falhou', motivo: 'desconhecido' })).toEqual({
+      tipo: 'falha',
+      motivo: 'desconhecido'
+    })
+    expect(reduzir({ tipo: 'carregando', pasta: 'C:\\x' }, { tipo: 'falhou', motivo: 'sem-previa' })).toEqual({
       tipo: 'falha',
       motivo: 'sem-previa'
     })
@@ -109,6 +113,28 @@ describe('reduzir', () => {
       tipo: 'falha',
       motivo: 'desconhecido'
     })
+  })
+  it('clique duplo em Organizar: a rejeição da segunda chamada não derruba a primeira', () => {
+    let t: Tela = { tipo: 'previa', plano }
+    t = reduzir(t, { tipo: 'confirmou' })
+    t = reduzir(t, { tipo: 'confirmou' })
+    t = reduzir(t, { tipo: 'falhou', motivo: 'sem-previa' })
+    expect(t.tipo).toBe('organizando')
+    t = reduzir(t, { tipo: 'falhou', motivo: 'organizacao-em-andamento' })
+    expect(t.tipo).toBe('organizando')
+    t = reduzir(t, { tipo: 'terminou', relatorio: rel })
+    expect(t).toEqual({ tipo: 'concluido', relatorio: rel, plano })
+  })
+  it('clique duplo em Desfazer: a rejeição da segunda chamada não derruba a primeira', () => {
+    let t: Tela = { tipo: 'concluido', relatorio: rel, plano }
+    t = reduzir(t, { tipo: 'desfazer' })
+    t = reduzir(t, { tipo: 'desfazer' })
+    t = reduzir(t, { tipo: 'falhou', motivo: 'organizacao-em-andamento' })
+    expect(t.tipo).toBe('desfazendo')
+    t = reduzir(t, { tipo: 'falhou', motivo: 'sem-previa' })
+    expect(t.tipo).toBe('desfazendo')
+    t = reduzir(t, { tipo: 'desfez', relatorio: rel })
+    expect(t).toEqual({ tipo: 'desfeito', relatorio: rel, podeDesfazer: false })
   })
   it('voltarInicio sempre volta ao início', () => {
     expect(reduzir({ tipo: 'concluido', relatorio: rel, plano }, { tipo: 'voltarInicio' })).toEqual({ tipo: 'inicio' })

@@ -83,6 +83,13 @@ export function reduzir(t: Tela, a: Acao): Tela {
         ? { tipo: 'recuperacao', pasta: a.pasta, movidos: a.movidos }
         : t
     case 'falhou':
+      // Um clique a mais durante o trabalho é rejeitado pelo processo principal com estes
+      // motivos; o trabalho de verdade continua e vai terminar, então a falha é ignorada.
+      if (
+        (t.tipo === 'organizando' || t.tipo === 'desfazendo') &&
+        (a.motivo === 'sem-previa' || a.motivo === 'organizacao-em-andamento')
+      )
+        return t
       return t.tipo === 'carregando' ||
         t.tipo === 'organizando' ||
         t.tipo === 'desfazendo' ||

@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
-import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useIsPresent } from 'motion/react'
 import type { Plano, Progresso } from '../../main/core/types'
 import { motivoDaFalha, reduzir, type Tela } from './state'
 import { proximaExibida } from './motion/exibicao'
@@ -65,6 +65,21 @@ function App(): React.JSX.Element {
     return parar
   }, [])
 
+  // Uma ação do usuário por vez: um clique a mais (inclusive na tela que está saindo) não
+  // dispara de novo o que já está em andamento.
+  const ocupado = useRef(false)
+  const umaPorVez =
+    <A extends unknown[]>(fn: (...args: A) => Promise<void>) =>
+    async (...args: A): Promise<void> => {
+      if (ocupado.current) return
+      ocupado.current = true
+      try {
+        await fn(...args)
+      } finally {
+        ocupado.current = false
+      }
+    }
+
   // Uma falha de recuperação pendente leva direto à tela de recuperação.
   const falhar = async (e: unknown): Promise<void> => {
     const motivo = motivoDaFalha(e)
@@ -79,7 +94,7 @@ function App(): React.JSX.Element {
     enviar({ tipo: 'falhou', motivo })
   }
 
-  const olhar = async (pasta: string): Promise<void> => {
+  const olharSemTrava = async (pasta: string): Promise<void> => {
     enviar({ tipo: 'escolheu', pasta })
     try {
       const r = await window.organizador.previsualizar(pasta)
@@ -89,12 +104,14 @@ function App(): React.JSX.Element {
     }
   }
 
-  const escolher = async (): Promise<void> => {
-    const pasta = await window.organizador.escolherPasta()
-    if (pasta) await olhar(pasta)
-  }
+  const olhar = umaPorVez(olharSemTrava)
 
-  const organizar = async (): Promise<void> => {
+  const escolher = umaPorVez(async (): Promise<void> => {
+    const pasta = await window.organizador.escolherPasta()
+    if (pasta) await olharSemTrava(pasta)
+  })
+
+  const organizar = umaPorVez(async (): Promise<void> => {
     fita.current = []
     enviar({ tipo: 'confirmou' })
     try {
@@ -102,9 +119,9 @@ function App(): React.JSX.Element {
     } catch (e) {
       await falhar(e)
     }
-  }
+  })
 
-  const desfazer = async (): Promise<void> => {
+  const desfazer = umaPorVez(async (): Promise<void> => {
     fita.current = []
     enviar({ tipo: 'desfazer' })
     try {
@@ -113,16 +130,16 @@ function App(): React.JSX.Element {
     } catch (e) {
       await falhar(e)
     }
-  }
+  })
 
-  const manterAssim = async (): Promise<void> => {
+  const manterAssim = umaPorVez(async (): Promise<void> => {
     try {
       await window.organizador.manterAssim()
       enviar({ tipo: 'voltarInicio' })
     } catch (e) {
       await falhar(e)
     }
-  }
+  })
 
   const voltar = (): void => enviar({ tipo: 'voltarInicio' })
 
@@ -130,14 +147,7 @@ function App(): React.JSX.Element {
     <MotionConfig reducedMotion="user">
       <main className="app">
         <AnimatePresence mode="wait">
-          <motion.div
-            key={cena(exibida)}
-            className="cena"
-            variants={varianteTela}
-            initial="inicial"
-            animate="visivel"
-            exit="saindo"
-          >
+          <Cena key={cena(exibida)}>
             <Conteudo
               tela={exibida}
               fita={fita}
@@ -151,10 +161,27 @@ function App(): React.JSX.Element {
               manterAssim={manterAssim}
               voltar={voltar}
             />
-          </motion.div>
+          </Cena>
         </AnimatePresence>
       </main>
     </MotionConfig>
+  )
+}
+
+// A cena que está saindo continua visível por um instante, mas não aceita mais cliques.
+function Cena({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const presente = useIsPresent()
+  return (
+    <motion.div
+      className="cena"
+      variants={varianteTela}
+      initial="inicial"
+      animate="visivel"
+      exit="saindo"
+      style={{ pointerEvents: presente ? 'auto' : 'none' }}
+    >
+      {children}
+    </motion.div>
   )
 }
 
