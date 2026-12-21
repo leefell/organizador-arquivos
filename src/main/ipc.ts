@@ -1,5 +1,6 @@
 import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
 import { promises as fs } from 'node:fs'
+import path from 'node:path'
 import { criarDiarioStore } from './core/journal'
 import { criarHandlers } from './handlers'
 
@@ -10,6 +11,7 @@ export async function registrarIpc(janela: () => BrowserWindow | null): Promise<
 
   const h = criarHandlers({
     store: criarDiarioStore(dir),
+    pastasProibidas: [path.dirname(app.getPath('exe')), dir],
     onProgresso: (p) => {
       const j = janela()
       if (j && !j.isDestroyed()) j.webContents.send('progresso', p)

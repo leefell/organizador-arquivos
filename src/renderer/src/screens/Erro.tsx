@@ -7,7 +7,8 @@ const TEXTO_PASTA: Record<ErroPasta, string> = {
   'pasta-proibida':
     'Essa pasta é do sistema e não pode ser organizada. Escolha outra, como Downloads ou Documentos.',
   'pasta-inexistente': 'Não encontramos essa pasta. Escolha outra.',
-  'sem-permissao': 'O Windows não deixou abrir essa pasta. Escolha outra.'
+  'sem-permissao': 'O Windows não deixou abrir essa pasta. Escolha outra.',
+  'nao-e-pasta': 'Isso é um arquivo. Arraste uma pasta.'
 }
 
 const TEXTO_FALHA: Record<MotivoFalha, string> = {

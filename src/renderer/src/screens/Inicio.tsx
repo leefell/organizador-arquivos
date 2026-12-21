@@ -28,8 +28,10 @@ export function Inicio({ carregando, aoEscolher, aoSoltar }: Props): React.JSX.E
           e.preventDefault()
           setSobre(false)
           const arquivo = e.dataTransfer.files[0]
-          if (arquivo && !carregando)
-            aoSoltar(window.organizador.caminhoDoArquivoArrastado(arquivo))
+          if (!arquivo || carregando) return
+          // Algo que não está no disco (um trecho de texto, uma imagem de um site) não tem caminho.
+          const caminho = window.organizador.caminhoDoArquivoArrastado(arquivo)
+          if (caminho) aoSoltar(caminho)
         }}
       >
         <motion.div

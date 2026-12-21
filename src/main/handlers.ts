@@ -12,6 +12,8 @@ export interface DepsHandlers {
   store: DiarioStore
   lerOcultos?: LerOcultos
   onProgresso?: (p: Progresso) => void
+  /** Pastas que nunca podem ser organizadas (com o que há dentro): a do programa e a dos dados. */
+  pastasProibidas?: string[]
 }
 
 export interface Handlers {
@@ -24,14 +26,14 @@ export interface Handlers {
 }
 
 export function criarHandlers(deps: DepsHandlers): Handlers {
-  const { store, lerOcultos, onProgresso } = deps
+  const { store, lerOcultos, onProgresso, pastasProibidas = [] } = deps
   // O plano fica só no processo principal: o renderer nunca envia caminhos para organizar.
   let planoAtual: Plano | null = null
 
   return {
     async previsualizar(pasta) {
       planoAtual = null
-      const erro = await validarPasta(pasta)
+      const erro = await validarPasta(pasta, pastasProibidas)
       if (erro) return { ok: false, erro }
       try {
         const arquivos = await varrer(pasta, lerOcultos)

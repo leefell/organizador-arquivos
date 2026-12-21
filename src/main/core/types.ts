@@ -14,4 +14,4 @@ export type EstadoDiario = 'em-andamento' | 'concluido' | 'desfeito'
 export interface ItemDiario { de: string; para: string; estado: 'pendente' | 'movido' | 'pulado' }
 export interface Diario { id: string; pasta: string; criadoEm: string; estado: EstadoDiario; pastasCriadas: string[]; itens: ItemDiario[] }
 
-export type ErroPasta = 'pasta-proibida' | 'pasta-inexistente' | 'sem-permissao'
+export type ErroPasta = 'pasta-proibida' | 'pasta-inexistente' | 'sem-permissao' | 'nao-e-pasta'

@@ -23,14 +23,24 @@ function pastasProibidas(): string[] {
     .map(norm)
 }
 
-export async function validarPasta(pasta: string): Promise<ErroPasta | null> {
+/**
+ * `proibidasExtras`: pastas que também não podem ser organizadas, nem nada dentro delas
+ * (a pasta do próprio programa e a dos seus dados).
+ */
+export async function validarPasta(
+  pasta: string,
+  proibidasExtras: readonly string[] = []
+): Promise<ErroPasta | null> {
+  // Só caminho completo: um vazio ou relativo seria lido a partir da pasta do programa.
+  if (!pasta || !path.isAbsolute(pasta)) return 'pasta-inexistente'
   const abs = path.resolve(pasta)
   if (path.parse(abs).root === abs) return 'pasta-proibida'
   const baixa = norm(pasta)
-  if (pastasProibidas().some((p) => dentroDe(baixa, p))) return 'pasta-proibida'
+  const proibidas = [...pastasProibidas(), ...proibidasExtras.map(norm)]
+  if (proibidas.some((p) => dentroDe(baixa, p))) return 'pasta-proibida'
   try {
     const st = await fs.stat(abs)
-    if (!st.isDirectory()) return 'pasta-inexistente'
+    if (!st.isDirectory()) return st.isFile() ? 'nao-e-pasta' : 'pasta-inexistente'
   } catch {
     return 'pasta-inexistente'
   }

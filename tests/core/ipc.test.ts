@@ -23,11 +23,15 @@ let raiz: string
 let pasta: string
 let dirStore: string
 
-function novo(onProgresso?: (p: Progresso) => void): ReturnType<typeof criarHandlers> {
+function novo(
+  onProgresso?: (p: Progresso) => void,
+  pastasProibidas?: string[]
+): ReturnType<typeof criarHandlers> {
   return criarHandlers({
     store: criarDiarioStore(dirStore),
     lerOcultos: async () => new Set(),
-    onProgresso
+    onProgresso,
+    pastasProibidas
   })
 }
 
@@ -97,6 +101,40 @@ describe('handlers', () => {
   test('pasta inexistente', async () => {
     const r = await novo().previsualizar(path.join(raiz, 'nada'))
     expect(r).toEqual({ ok: false, erro: 'pasta-inexistente' })
+  })
+
+  test('caminho vazio (algo arrastado que não está no disco) nunca vira a pasta do programa', async () => {
+    const h = novo()
+    await h.previsualizar(pasta)
+    expect(await h.previsualizar('')).toEqual({ ok: false, erro: 'pasta-inexistente' })
+    await expect(h.organizar()).rejects.toThrow('sem-previa')
+  })
+
+  test('caminho relativo é recusado', async () => {
+    expect(await novo().previsualizar('alvo')).toEqual({ ok: false, erro: 'pasta-inexistente' })
+    expect(await novo().previsualizar('.')).toEqual({ ok: false, erro: 'pasta-inexistente' })
+  })
+
+  test('pasta do programa e pasta de dados do programa são proibidas, com o que há dentro', async () => {
+    const instalacao = path.join(raiz, 'Programa')
+    const dados = path.join(raiz, 'Dados')
+    await fs.mkdir(path.join(instalacao, 'resources'), { recursive: true })
+    await fs.mkdir(dados)
+    const h = novo(undefined, [instalacao, dados])
+    expect(await h.previsualizar(instalacao)).toEqual({ ok: false, erro: 'pasta-proibida' })
+    expect(await h.previsualizar(path.join(instalacao, 'resources'))).toEqual({
+      ok: false,
+      erro: 'pasta-proibida'
+    })
+    expect(await h.previsualizar(dados.toUpperCase())).toEqual({ ok: false, erro: 'pasta-proibida' })
+    expect((await h.previsualizar(pasta)).ok).toBe(true)
+  })
+
+  test('um arquivo no lugar de uma pasta é avisado como arquivo', async () => {
+    expect(await novo().previsualizar(path.join(pasta, 'foto.jpg'))).toEqual({
+      ok: false,
+      erro: 'nao-e-pasta'
+    })
   })
 
   test('falha EPERM ao montar o plano vira sem-permissao e nunca rejeita', async () => {
