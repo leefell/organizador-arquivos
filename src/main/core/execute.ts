@@ -12,7 +12,7 @@ export interface FsOps {
   exists(p: string): Promise<boolean>
 }
 
-const fsPadrao: FsOps = {
+export const fsPadrao: FsOps = {
   rename: (a, b) => fs.rename(a, b),
   mkdir: async (p) => {
     await fs.mkdir(p)
@@ -28,7 +28,7 @@ const fsPadrao: FsOps = {
   }
 }
 
-function motivoDoErro(e: unknown): MotivoPulo {
+export function motivoDoErro(e: unknown): MotivoPulo {
   const code = (e as NodeJS.ErrnoException)?.code
   if (code === 'EBUSY') return 'em-uso'
   if (code === 'EPERM' || code === 'EACCES') return 'sem-permissao'
@@ -46,7 +46,7 @@ async function ehPasta(p: string): Promise<boolean> {
 const chave = (p: string): string => path.resolve(p).toLowerCase()
 
 /** Erros do sistema (com `code`) viram motivo de pulo; qualquer outro erro sobe. */
-async function existe(ops: FsOps, p: string): Promise<boolean | MotivoPulo> {
+export async function existe(ops: FsOps, p: string): Promise<boolean | MotivoPulo> {
   try {
     return await ops.exists(p)
   } catch (e) {
