@@ -38,7 +38,9 @@ export function Pulados({ itens }: { itens: ItemPulado[] }): React.JSX.Element |
       {naPastaOrganizada.length > 0 && (
         <Lista titulo="Estes arquivos continuam na pasta organizada:" itens={naPastaOrganizada} />
       )}
-      {noLugar.length > 0 && <Lista titulo="Estes arquivos ficaram onde estavam:" itens={noLugar} />}
+      {noLugar.length > 0 && (
+        <Lista titulo="Estes arquivos ficaram onde estavam:" itens={noLugar} />
+      )}
     </motion.div>
   )
 }
